@@ -17,7 +17,10 @@ export interface VocabularyWord {
 
 export interface ReviewWord extends VocabularyWord {
   nextReviewDate: string; // YYYY-MM-DD
-  level: number;
+  repetitions: number;
+  intervalDays: number;
+  easeFactor: number;
+  lapses: number;
 }
 
 export interface GrammarCorrection {
@@ -33,9 +36,9 @@ export interface SpeakingTopic {
 }
 
 export interface WritingTask {
-    question: string;
-    questionTranslation: string;
-    type: 'Task 1' | 'Task 2';
+  question: string;
+  questionTranslation: string;
+  type: 'Task 2';
 }
 
 export interface WritingFeedback {
