@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-blue-700; }
+  main { overflow-wrap: anywhere; }
+  h2 { @apply mb-2 text-2xl font-bold md:text-3xl; }
+  h3 { @apply mb-2 text-lg font-semibold; }
+  input, textarea { @apply min-w-0 rounded-lg border border-slate-400 p-3; }
+  textarea { @apply block w-full my-3; }
+  [role="alert"] { @apply my-3 rounded-lg bg-red-50 p-3 text-red-800; }
+  dialog { @apply max-w-sm w-11/12 rounded-xl p-6 shadow-xl backdrop:bg-slate-900/50; }
+}
+@layer components {
+  .action { @apply rounded-lg bg-blue-700 px-4 py-3 text-white font-semibold hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-500; }
+  .secondary { @apply rounded-lg bg-slate-100 px-4 py-3 text-slate-800 font-semibold hover:bg-slate-200 disabled:text-slate-500; }
+  .row { @apply flex flex-wrap items-center gap-3; }
+}
