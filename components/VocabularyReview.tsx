@@ -1,120 +1,84 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import Card from './common/Card';
-import { getWordsDueForReview, updateReviewWord } from '../services/reviewService';
-import type { ReviewWord } from '../types';
+import { getWordsDueForReview, updateReviewWord, storageMessages, type Rating } from '../services/reviewService';
 
-const VocabularyReview: React.FC = () => {
-    const [reviewDeck, setReviewDeck] = useState<ReviewWord[]>([]);
-    const [currentCardIndex, setCurrentCardIndex] = useState(0);
-    const [isFlipped, setIsFlipped] = useState(false);
-    const [sessionComplete, setSessionComplete] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
+export function shuffle<T>(items: T[]) {
+  const deck = [...items];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j]!, deck[i]!];
+  }
+  return deck;
+}
 
-    const shuffledDeck = useMemo(() => {
-        // Shuffle the deck once when the component loads
-        const wordsToReview = getWordsDueForReview();
-        return wordsToReview.sort(() => Math.random() - 0.5);
-    }, []);
+export default function VocabularyReview() {
+  const [session] = useState(() => {
+    const result = getWordsDueForReview();
+    return { deck: shuffle(result.words), error: result.ok ? '' : storageMessages[result.issue] };
+  });
+  const [error, setError] = useState(session.error);
+  const [index, setIndex] = useState(0);
+  const [show, setShow] = useState(false);
+  const submitted = useRef(-1);
+  const card = session.deck[index];
+  const actions = useRef<HTMLDivElement>(null);
+  const completion = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (!card && index > 0) completion.current?.focus();
+    else if (show || index > 0) actions.current?.querySelector('button')?.focus();
+  }, [card, index, show]);
 
-    useEffect(() => {
-        setReviewDeck(shuffledDeck);
-        if (shuffledDeck.length === 0) {
-            setSessionComplete(true);
-        }
-        setIsLoading(false);
-    }, [shuffledDeck]);
-
-    const handleFlip = () => {
-        setIsFlipped(true);
-    };
-
-    const handlePerformance = (performance: 'hard' | 'good' | 'easy') => {
-        if (currentCardIndex < reviewDeck.length) {
-            const currentWord = reviewDeck[currentCardIndex];
-            updateReviewWord(currentWord, performance);
-        }
-
-        setIsFlipped(false);
-
-        if (currentCardIndex + 1 >= reviewDeck.length) {
-            setSessionComplete(true);
-        } else {
-            setCurrentCardIndex(currentCardIndex + 1);
-        }
-    };
-
-    if (isLoading) {
-        return null; // or a loading spinner
+  function rate(rating: Rating) {
+    if (!show || !card || submitted.current === index) return;
+    submitted.current = index;
+    const result = updateReviewWord(card, rating);
+    if (!result.ok) {
+      submitted.current = -1;
+      setError(storageMessages[result.issue]);
+      return;
     }
-    
-    const currentCard = reviewDeck[currentCardIndex];
+    setError('');
+    setShow(false);
+    setIndex(index + 1);
+  }
 
-    return (
-        <div>
-            <h2 className="text-3xl font-bold text-slate-800 mb-2">词汇复习</h2>
-            <p className="text-slate-500 mb-8">使用间隔重复法来巩固您的记忆。</p>
-            
-            {sessionComplete ? (
-                 <Card>
-                    <div className="text-center py-12">
-                         <h3 className="text-2xl font-bold text-green-600 mb-4">太棒了！</h3>
-                         <p className="text-slate-600">
-                           {reviewDeck.length > 0
-                                ? '您已完成今天的复习任务。'
-                                : '今天没有需要复习的词汇。去学习一些新单词吧！'}
-                         </p>
-                    </div>
-                </Card>
-            ) : (
-                <div className="space-y-6">
-                    <div className="text-center text-sm font-semibold text-slate-500">
-                        {`进度: ${currentCardIndex + 1} / ${reviewDeck.length}`}
-                    </div>
-                    {/* Flashcard */}
-                    <div style={{ perspective: '1000px' }}>
-                        <div 
-                            className={`transition-transform duration-700 w-full h-80 relative ${isFlipped ? '[transform:rotateY(180deg)]' : ''}`}
-                            style={{ transformStyle: 'preserve-3d' }}
-                            >
-                            {/* Front of card */}
-                            <div className="absolute inset-0 w-full h-full bg-white rounded-xl shadow-lg flex flex-col items-center justify-center p-6 [backface-visibility:hidden]">
-                                <p className="text-slate-500 text-sm mb-4">中文翻译</p>
-                                <h3 className="text-4xl font-bold text-slate-800 text-center">{currentCard.translation}</h3>
-                            </div>
-                             {/* Back of card */}
-                            <div className="absolute inset-0 w-full h-full bg-white rounded-xl shadow-lg p-6 flex flex-col justify-center [transform:rotateY(180deg)] [backface-visibility:hidden]">
-                               <div className="text-center">
-                                    <h3 className="text-3xl font-bold text-slate-900">{currentCard.word}</h3>
-                                    <p className="text-slate-500 italic mt-1 mb-3">{currentCard.pronunciation}</p>
-                                    <p className="text-slate-700 text-sm mb-3">{currentCard.definition}</p>
-                                     <p className="text-xs text-slate-500 bg-slate-100 p-2 rounded">
-                                        <span className="font-semibold">示例：</span> "{currentCard.example}"
-                                    </p>
-                               </div>
-                            </div>
-                        </div>
-                    </div>
-                    {/* Action Buttons */}
-                    <div className="flex justify-center items-center">
-                    {!isFlipped ? (
-                        <button 
-                            onClick={handleFlip} 
-                            className="w-1/2 px-6 py-4 bg-blue-600 text-white font-bold text-lg rounded-lg shadow-md hover:bg-blue-700 transition"
-                        >
-                            显示答案
-                        </button>
-                    ) : (
-                        <div className="grid grid-cols-3 gap-4 w-full">
-                            <button onClick={() => handlePerformance('hard')} className="px-4 py-3 bg-red-500 text-white font-semibold rounded-lg shadow-sm hover:bg-red-600 transition">不记得</button>
-                            <button onClick={() => handlePerformance('good')} className="px-4 py-3 bg-yellow-500 text-white font-semibold rounded-lg shadow-sm hover:bg-yellow-600 transition">记住了</button>
-                            <button onClick={() => handlePerformance('easy')} className="px-4 py-3 bg-green-500 text-white font-semibold rounded-lg shadow-sm hover:bg-green-600 transition">很简单</button>
-                        </div>
-                    )}
-                    </div>
-                </div>
+  return (
+    <div className="space-y-5 text-center">
+      <h2>词汇复习</h2>
+      {error && <p role="alert">{error}</p>}
+      <div aria-live="polite" aria-atomic="true">
+        {!card ? (
+          <Card>
+            {index > 0
+              ? <p ref={completion} tabIndex={-1}>您已完成今天的复习任务。</p>
+              : '今天没有需要复习的词汇。'}
+          </Card>
+        ) : (
+          <Card key={card.word} className="space-y-4">
+            <p>进度 {index + 1} / {session.deck.length}</p>
+            <h3 className="text-3xl">{card.translation}</h3>
+            {show && (
+              <div>
+                <h3 lang="en">{card.word}</h3>
+                <p>{card.pronunciation}</p>
+                <p>{card.definition}</p>
+                <p className="mt-3 bg-slate-100 p-3" lang="en">{card.example}</p>
+              </div>
             )}
+          </Card>
+        )}
+      </div>
+      {card && (
+        <div ref={actions} className="row justify-center">
+          {!show ? (
+            <button className="action" onClick={() => setShow(true)}>显示答案</button>
+          ) : <>
+            <button className="action bg-red-700 hover:bg-red-800" onClick={() => rate('hard')}>不记得</button>
+            <button className="action" onClick={() => rate('good')}>记住了</button>
+            <button className="action bg-green-700 hover:bg-green-800" onClick={() => rate('easy')}>很简单</button>
+          </>}
         </div>
-    );
-};
-
-export default VocabularyReview;
+      )}
+    </div>
+  );
+}
